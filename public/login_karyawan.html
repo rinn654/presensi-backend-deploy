@@ -107,6 +107,45 @@
         transform: translateY(0);
       }
     }
+        /* RESPONSIVE LOGIN */
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      min-height: 100vh;
+      height: auto;
+      padding: 20px 14px;
+    }
+
+    .login-container {
+      width: 100%;
+      max-width: 380px;
+      padding: 30px 25px;
+    }
+
+    input[type="text"],
+    input[type="password"] {
+      width: 100%;
+      display: block;
+    }
+
+    @media (max-width: 480px) {
+      .login-container {
+        max-width: 340px;
+        padding: 25px 20px;
+      }
+
+      .logo {
+        width: 65px;
+        height: 65px;
+      }
+
+      h2 {
+        font-size: 1.3rem;
+        margin-bottom: 22px;
+      }
+    }
   </style>
 </head>
 <body>
