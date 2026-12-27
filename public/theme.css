@@ -184,3 +184,214 @@ td.muted{color:var(--muted)}
 .modal-note{font-size:12px;color:var(--muted);margin:10px 0 18px}
 .link-btn{background:none;border:0;padding:0;color:var(--accent);font-size:13px;font-weight:600}
 .modal-box .form-actions .btn{flex:1}
+/* ============================================================
+   RESPONSIVE MOBILE — WINA NUSANTARA EXPRESS
+   ============================================================ */
+
+html {
+  width: 100%;
+  overflow-x: hidden;
+}
+
+body {
+  width: 100%;
+  overflow-x: hidden;
+}
+
+.main-content {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Tablet dan HP */
+@media (max-width: 900px) {
+  .sidebar {
+    position: relative;
+    width: 100%;
+    height: auto;
+    padding: 14px;
+  }
+
+  .logo-container {
+    margin-bottom: 10px;
+  }
+
+  .logo {
+    width: 58px;
+    height: 58px;
+  }
+
+  .sidebar hr {
+    margin: 10px 0;
+  }
+
+  .menu {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+
+  .menu a {
+    padding: 10px;
+    text-align: center;
+    font-size: 12px;
+  }
+
+  .logout-btn {
+    margin-top: 12px;
+  }
+
+  .main-content {
+    margin-left: 0;
+    padding: 16px;
+    max-width: 100%;
+  }
+
+  .two-col {
+    grid-template-columns: 1fr;
+  }
+
+  .card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stat {
+    padding: 14px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .welcome-banner {
+    padding: 22px;
+  }
+
+  .welcome-banner h1 {
+    font-size: 24px;
+  }
+
+  .table-container {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .table-container table {
+    min-width: 650px;
+  }
+
+  .toolbar input {
+    width: 100%;
+  }
+
+  .filter-box,
+  .filter-row,
+  .search-box,
+  .export-buttons {
+    width: 100%;
+  }
+
+  .bell-menu {
+    width: min(340px, calc(100vw - 32px));
+  }
+}
+
+/* HP */
+@media (max-width: 600px) {
+  h1.page-title {
+    font-size: 21px;
+  }
+
+  .main-content {
+    padding: 12px;
+  }
+
+  .topbar {
+    padding: 10px;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .welcome-banner {
+    padding: 20px 16px;
+    border-radius: 14px;
+  }
+
+  .welcome-banner h1 {
+    font-size: 21px;
+    overflow-wrap: anywhere;
+  }
+
+  .notif-strip {
+    padding: 11px;
+    gap: 8px;
+  }
+
+  .notif-strip .ico {
+    width: 34px;
+    height: 34px;
+  }
+
+  .card-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stat {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .panel,
+  .card,
+  .form-card {
+    padding: 16px;
+    max-width: 100%;
+  }
+
+  .clock-box {
+    padding: 20px 12px;
+  }
+
+  .clock-box h1 {
+    font-size: 34px;
+  }
+
+  .btn-container {
+    gap: 10px;
+  }
+
+  .absen-btn {
+    width: 100%;
+    padding: 13px;
+  }
+
+  input,
+  select,
+  textarea {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .filter-box input,
+  .filter-box select,
+  .filter-row input,
+  .filter-row select {
+    width: 100%;
+  }
+
+  .summary {
+    gap: 16px;
+  }
+
+  .ringkas {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .toast {
+    left: 12px;
+    right: 12px;
+    min-width: 0;
+  }
+
+  .aksi {
+    min-width: 100px;
+  }
+}
