@@ -601,9 +601,17 @@ app.delete("/api/admin/karyawan/delete/:id", verifikasiToken, khususAdmin, (req,
   );
 });
 //update//
-app.put("/api/admin/karyawan/update/:id", verifikasiToken, khususAdmin, (req, res) => {
+app.put("/api/admin/karyawan/update/:id", verifikasiToken, khususAdmin, async (req, res) => {
   const { username, password, role, aktif } = req.body;
   const id = req.params.id;
+
+  // password baru harus di-hash, sama seperti saat tambah karyawan (login memakai bcrypt)
+  let passwordHash = null;
+  try {
+    if (password) passwordHash = await bcrypt.hash(password, 10);
+  } catch (e) {
+    return res.status(500).json({ message: "Terjadi kesalahan server" });
+  }
 
   db.query(
     "SELECT username FROM karyawan WHERE id_karyawan=?",
@@ -619,7 +627,7 @@ app.put("/api/admin/karyawan/update/:id", verifikasiToken, khususAdmin, (req, re
       const params = [username, role];
       if (password) {
         sets.push("password=?");
-        params.push(password);
+        params.push(passwordHash);
       }
       if (aktif !== undefined) {
         sets.push("aktif=?");
@@ -733,7 +741,7 @@ require("./laporan")(app, db, verifikasiToken, khususAdmin);
 // ===============================
 // KARYAWAN - AJUKAN CUTI
 // ===============================
-app.post("/api/cuti/ajukan", (req, res) => {
+app.post("/api/cuti/ajukan", verifikasiToken, (req, res) => {
   const {
     id_karyawan,
     alasan,
@@ -775,7 +783,7 @@ app.post("/api/cuti/ajukan", (req, res) => {
 // =============================
 // API ADMIN – DATA CUTI
 // =============================
-app.get("/api/admin/cuti", (req, res) => {
+app.get("/api/admin/cuti", verifikasiToken, khususAdmin, (req, res) => {
   const sql = `
     SELECT 
       c.id_cuti,
@@ -804,7 +812,7 @@ app.get("/api/admin/cuti", (req, res) => {
 // =============================
 // API ADMIN – SETUJUI CUTI / TIDAK
 // =============================
-app.put("/api/admin/cuti/update/:id", (req, res) => {
+app.put("/api/admin/cuti/update/:id", verifikasiToken, khususAdmin, (req, res) => {
   const { status } = req.body;
 
   db.query(

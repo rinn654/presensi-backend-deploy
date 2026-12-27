@@ -15,7 +15,8 @@ const db = mysql.createPool({
   waitForConnections: true,
   connectionLimit: 5,
   queueLimit: 0,
-  connectTimeout: 20000
+  connectTimeout: 20000,
+  dateStrings: true // tanggal dikirim sebagai teks YYYY-MM-DD, tidak bergeser karena zona waktu
 });
 
 db.getConnection((err, connection) => {

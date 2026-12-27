@@ -140,8 +140,15 @@ async function simpan(){
     tanggal_gabung: document.getElementById("tglGabung").value || null
   };
   try{
+    const token = sessionStorage.getItem("token");
+    if(!token){
+      toast("Sesi login habis. Silakan login kembali.", "reset");
+      btn.disabled = false; btn.textContent = "Simpan"; return;
+    }
     const res = await fetch(API + "/admin/karyawan/tambah", {
-      method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(data)
+      method:"POST",
+      headers:{"Content-Type":"application/json", "Authorization":"Bearer " + token},
+      body: JSON.stringify(data)
     });
     const d = await res.json().catch(() => ({}));
     if(!res.ok){
