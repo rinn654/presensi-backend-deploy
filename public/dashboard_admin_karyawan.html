@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="stylesheet" href="theme.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="app.js"></script>
+  <title>Data Karyawan</title>
+</head>
+<body onload="initPage()">
+
+  <div class="sidebar">
+    <div class="logo-container">
+      <img src="logo-wina.jpg" class="logo" />
+      <h2>Dashboard Admin</h2>
+      <p class="namaUser">Admin</p>
+    </div>
+    <hr>
+    <nav class="menu">
+      <a href="dashboard_admin.html">🏠 Dashboard</a>
+      <a href="dashboard_admin_karyawan.html" class="active">👥 Data Karyawan</a>
+      <a href="dashboard_admin_absen.html">📊 Data Absensi</a>
+    </nav>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </div>
+
+  <div class="main-content fade-in">
+    <header class="topbar">
+      <div class="user-info">👤 <span class="namaUser">Admin</span></div>
+    </header>
+
+    <h1 class="page-title">Data Karyawan</h1>
+    <p class="desc">Kelola akun karyawan. Akun hanya dibuat oleh admin — karyawan tidak bisa mendaftar sendiri.</p>
+
+    <section class="card-grid" style="margin-bottom:18px">
+      <div class="stat">
+        <div class="ico blue">👥</div>
+        <div>
+          <div class="num" id="cTotal">0</div>
+          <div class="lbl">Total Akun</div>
+        </div>
+      </div>
+
+      <div class="stat">
+        <div class="ico green">✅</div>
+        <div>
+          <div class="num" id="cAktif">0</div>
+          <div class="lbl">Aktif</div>
+        </div>
+      </div>
+
+      <div class="stat">
+        <div class="ico red">⛔</div>
+        <div>
+          <div class="num" id="cNonaktif">0</div>
+          <div class="lbl">Nonaktif</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="toolbar">
+      <div class="left">
+        <input type="text" id="searchName" placeholder="Cari nama / username..." oninput="render()">
+        <select id="filterStatus" onchange="render()">
+          <option value="">Semua Status</option>
+          <option value="aktif">Aktif</option>
+          <option value="nonaktif">Nonaktif</option>
+        </select>
+      </div>
+
+      <button class="btn btn-add" onclick="window.location.href='dashboard_admin_karyawan_tambah.html'">
+        + Tambah Karyawan
+      </button>
+    </div>
+
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>No</th>
+            <th>Nama</th>
+            <th>Username</th>
+            <th>Jabatan</th>
+            <th>Role</th>
+            <th>Bergabung</th>
+            <th>Status</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+
+        <tbody id="karyawanTable">
+          <tr>
+            <td colspan="8" class="empty">Memuat...</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- POPUP GANTI PASSWORD -->
+  <div class="modal" id="pwModal" onclick="if(event.target===this) tutupPw()">
+    <div class="modal-box">
+      <h3>Ganti Password</h3>
+      <p class="modal-sub" id="pwUser">-</p>
+
+      <div class="field" id="f-pw">
+        <input id="pwBaru" type="text" autocomplete="off" placeholder="Password baru (min. 6 karakter)">
+        <div class="err">Password minimal 6 karakter.</div>
+      </div>
+
+      <button type="button" class="link-btn" onclick="acakPw()">🎲 Buat password acak</button>
+
+      <p class="modal-note">
+        Catat password ini dan sampaikan ke karyawan. Setelah disimpan, tidak bisa dilihat lagi.
+      </p>
+
+      <div class="form-actions">
+        <button class="btn btn-add" id="btnPw" onclick="simpanPw()">Simpan</button>
+        <button class="btn btn-ghost" onclick="tutupPw()">Batal</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+let semua = [];
+
+const aktifOf = k =>
+  !(k.aktif === 0 || k.aktif === false || k.aktif === "0");
+
+// FUNGSI UNTUK MENGIRIM TOKEN JWT
+async function adminFetch(url, options = {}) {
+  const token = sessionStorage.getItem("token");
+
+  if (!token) {
+    throw new Error("Token tidak ditemukan. Silakan login kembali.");
+  }
+
+  const headers = {
+    ...(options.headers || {}),
+    "Authorization": "Bearer " + token
+  };
+
+  return fetch(url, {
+    ...options,
+    headers
+  });
+}
+
+// MEMULAI HALAMAN
+function initPage() {
+  document.querySelectorAll(".namaUser").forEach(e => {
+    e.textContent = sessionStorage.getItem("username") || "Admin";
+  });
+
+  load();
+}
+
+// MEMUAT DATA KARYAWAN
+async function load() {
+  try {
+    const response = await adminFetch(API + "/admin/karyawan");
+
+    const hasil = await response.text();
+
+    console.log("STATUS API:", response.status);
+    console.log("RESPONS API:", hasil);
+
+    let res = {};
+
+    try {
+      res = JSON.parse(hasil);
+    } catch (e) {
+      console.error("Respons bukan JSON:", hasil);
+    }
+
+    if (!response.ok) {
+      throw new Error(
+        res.message || hasil || "HTTP " + response.status
+      );
+    }
+
+    semua = res.data || [];
+
+  } catch (e) {
+    console.error("Kesalahan mengambil data:", e);
+
+    semua = [];
+
+    document.getElementById("karyawanTable").innerHTML =
+      '<tr><td colspan="8" class="empty">⚠ ' +
+      esc(e.message) +
+      '</td></tr>';
+
+    return;
+  }
+
+  render();
+}
+
+// FORMAT TANGGAL
+function fmtTgl(t) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(t || "");
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : "-";
+}
+
+// PILIHAN JABATAN
+function jabatanSelect(k) {
+  const cur = k.jabatan || "";
+
+  const opsi = JABATAN_LIST.includes(cur) || !cur
+    ? JABATAN_LIST
+    : [...JABATAN_LIST, cur];
+
+  return `<select style="max-width:170px;padding:6px 8px"
+    onchange="ubahJabatan(${k.id_karyawan}, this.value)">
+
+    <option value="">— pilih —</option>
+
+    ${opsi.map(b =>
+      `<option value="${esc(b)}" ${b === cur ? "selected" : ""}>
+        ${esc(b)}
+      </option>`
+    ).join("")}
+
+  </select>`;
+}
+
+// MENGUBAH JABATAN
+async function ubahJabatan(id, jabatan) {
+  try {
+    const r = await adminFetch(API + "/admin/karyawan/jabatan/" + id, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ jabatan })
+    });
+
+    const d = await r.json().catch(() => ({}));
+
+    if (!r.ok) {
+      return toast(d.message || "Gagal mengubah jabatan", "reset");
+    }
+
+    const k = semua.find(x => x.id_karyawan === id);
+
+    if (k) k.jabatan = jabatan;
+
+    toast("Jabatan diperbarui");
+
+  } catch (e) {
+    console.error(e);
+    toast(e.message || "Gagal terhubung ke server ❌", "reset");
+  }
+}
+
+// MENAMPILKAN DATA
+function render() {
+  const q = document.getElementById("searchName").value.toLowerCase();
+  const st = document.getElementById("filterStatus").value;
+
+  const list = semua
+    .filter(k =>
+      (k.nama || "").toLowerCase().includes(q) ||
+      (k.username || "").toLowerCase().includes(q)
+    )
+    .filter(k => !st || (st === "aktif") === aktifOf(k));
+
+  document.getElementById("cTotal").textContent = semua.length;
+
+  document.getElementById("cAktif").textContent =
+    semua.filter(aktifOf).length;
+
+  document.getElementById("cNonaktif").textContent =
+    semua.filter(k => !aktifOf(k)).length;
+
+  const tb = document.getElementById("karyawanTable");
+
+  if (!list.length) {
+    tb.innerHTML =
+      '<tr><td colspan="8" class="empty">Tidak ada data karyawan.</td></tr>';
+    return;
+  }
+
+  tb.innerHTML = list.map((k, i) => {
+    const on = aktifOf(k);
+
+    return `<tr class="${on ? "" : "nonaktif"}">
+      <td>${i + 1}</td>
+      <td>${esc(k.nama)}</td>
+      <td>${esc(k.username || "-")}</td>
+      <td>${jabatanSelect(k)}</td>
+      <td>${esc(k.role)}</td>
+      <td>${fmtTgl(k.tanggal_gabung)}</td>
+
+      <td>
+        <span class="badge-s ${on ? "ok" : "off"}">
+          ${on ? "Aktif" : "Nonaktif"}
+        </span>
+      </td>
+
+      <td>
+        <div class="aksi">
+          <button class="btn btn-edit"
+            onclick="bukaPw(${k.id_karyawan})">
+            Ganti Password
+          </button>
+
+          <button class="btn btn-warn"
+            onclick="ubahStatus(${k.id_karyawan}, ${on ? 0 : 1})">
+            ${on ? "Nonaktifkan" : "Aktifkan"}
+          </button>
+
+          <button class="btn btn-delete"
+            onclick="hapus(${k.id_karyawan})">
+            Hapus
+          </button>
+        </div>
+      </td>
+    </tr>`;
+  }).join("");
+}
+
+// MENGUBAH STATUS KARYAWAN
+async function ubahStatus(id, aktif) {
+  const pesan = aktif
+    ? "Aktifkan kembali akun ini?"
+    : "Nonaktifkan akun ini? Karyawan tidak bisa login lagi, riwayat absensi tetap tersimpan.";
+
+  if (!confirm(pesan)) return;
+
+  try {
+    const r = await adminFetch(API + "/admin/karyawan/status/" + id, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ aktif })
+    });
+
+    const d = await r.json();
+
+    if (!r.ok) {
+      return toast(d.message || "Gagal mengubah status", "reset");
+    }
+
+    toast(d.message || "Status diperbarui");
+    load();
+
+  } catch (e) {
+    console.error(e);
+    toast(e.message || "Gagal terhubung ke server ❌", "reset");
+  }
+}
+
+// MENGHAPUS KARYAWAN
+async function hapus(id) {
+  const k = semua.find(x => x.id_karyawan === id) || {};
+  const nama = k.nama || "karyawan ini";
+
+  if (!confirm(
+    "Hapus permanen \"" + nama + "\"?\n" +
+    "Riwayat absensinya bisa ikut hilang. Gunakan Nonaktifkan jika hanya ingin menutup akses."
+  )) return;
+
+  try {
+    const r = await adminFetch(API + "/admin/karyawan/delete/" + id, {
+      method: "DELETE"
+    });
+
+    const d = await r.json();
+
+    if (!r.ok) {
+      return toast(d.message || "Gagal menghapus", "reset");
+    }
+
+    toast(d.message || "Karyawan dihapus");
+    load();
+
+  } catch (e) {
+    console.error(e);
+    toast(e.message || "Gagal terhubung ke server ❌", "reset");
+  }
+}
+
+/* ---------- GANTI PASSWORD ---------- */
+
+let pwId = null;
+
+function bukaPw(id) {
+  const k = semua.find(x => x.id_karyawan === id);
+
+  if (!k) return;
+
+  pwId = id;
+
+  document.getElementById("pwUser").textContent =
+    (k.nama || "") +
+    (k.username ? " (" + k.username + ")" : "");
+
+  document.getElementById("pwBaru").value = "";
+
+  document.getElementById("f-pw").classList.remove("invalid");
+
+  document.getElementById("pwModal").classList.add("open");
+
+  setTimeout(() => {
+    document.getElementById("pwBaru").focus();
+  }, 50);
+}
+
+function tutupPw() {
+  document.getElementById("pwModal").classList.remove("open");
+  pwId = null;
+}
+
+function acakPw() {
+  document.getElementById("pwBaru").value = randomPassword(8);
+
+  document.getElementById("f-pw").classList.remove("invalid");
+}
+
+async function simpanPw() {
+  const k = semua.find(x => x.id_karyawan === pwId);
+  const pw = document.getElementById("pwBaru").value;
+
+  if (!k) return;
+
+  if (pw.length < 6) {
+    document.getElementById("f-pw").classList.add("invalid");
+    return;
+  }
+
+  const btn = document.getElementById("btnPw");
+
+  btn.disabled = true;
+  btn.textContent = "Menyimpan...";
+
+  try {
+    const r = await adminFetch(API + "/admin/karyawan/update/" + pwId, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        nama: k.nama,
+        username: k.username,
+        role: k.role || "karyawan",
+        aktif: aktifOf(k) ? 1 : 0,
+        password: pw
+      })
+    });
+
+    const d = await r.json().catch(() => ({}));
+
+    if (!r.ok) {
+      toast(d.message || "Gagal mengganti password", "reset");
+    } else {
+      toast("Password berhasil diganti");
+      tutupPw();
+    }
+
+  } catch (e) {
+    console.error(e);
+    toast(e.message || "Gagal terhubung ke server ❌", "reset");
+  }
+
+  btn.disabled = false;
+  btn.textContent = "Simpan";
+}
+
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") tutupPw();
+});
+</script>
+
+</body>
+</html>

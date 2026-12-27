@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="stylesheet" href="theme.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="app.js"></script>
+  <title>Tambah Karyawan</title>
+</head>
+<body>
+  <div class="sidebar">
+    <div class="logo-container">
+      <img src="logo-wina.jpg" class="logo" />
+      <h2>Dashboard Admin</h2>
+      <p class="namaUser">Admin</p>
+    </div>
+    <hr>
+    <nav class="menu">
+      <a href="dashboard_admin.html">🏠 Dashboard</a>
+      <a href="dashboard_admin_karyawan.html" class="active">👥 Data Karyawan</a>
+      <a href="dashboard_admin_absen.html">📊 Data Absensi</a>
+    </nav>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </div>
+
+  <div class="main-content fade-in">
+    <header class="topbar"><div class="user-info">👤 <span class="namaUser">Admin</span></div></header>
+
+    <h1 class="page-title">Tambah Karyawan</h1>
+    <p class="desc">Buat akun baru. Berikan username dan password ini kepada karyawan.</p>
+
+    <div class="form-card">
+
+      <div class="field" id="f-nama">
+        <label for="nama">Nama Lengkap</label>
+        <input id="nama" type="text" autocomplete="off" placeholder="Contoh: Fatma Mustika Sari">
+        <div class="err">Nama minimal 3 karakter.</div>
+      </div>
+
+      <div class="field" id="f-username">
+        <label for="username">Username</label>
+        <input id="username" type="text" autocomplete="off" placeholder="Contoh: fatma.sari">
+        <div class="help">Dipakai untuk login. Huruf kecil, angka, titik, atau garis bawah (min. 4 karakter).</div>
+        <div class="err">Username tidak valid.</div>
+      </div>
+
+      <div class="field" id="f-password">
+        <label for="password">Password Awal</label>
+        <div class="pw-row">
+          <input id="password" type="password" autocomplete="new-password" placeholder="Minimal 6 karakter">
+          <button type="button" class="btn btn-ghost" onclick="togglePw()" id="btnLihat">Lihat</button>
+          <button type="button" class="btn btn-ghost" onclick="buatPw()">Acak</button>
+        </div>
+        <div class="help">Tekan Acak untuk membuat password otomatis. Sarankan karyawan menggantinya setelah login.</div>
+        <div class="err">Password minimal 6 karakter.</div>
+      </div>
+      <div class="pw-reveal" id="pwReveal">Password baru: <code id="pwText"></code><br>
+        <span style="color:var(--muted)">Catat dan sampaikan ke karyawan. Setelah disimpan, password tidak bisa dilihat lagi.</span></div>
+
+      <div class="field" id="f-role">
+        <label for="role">Role</label>
+        <select id="role">
+          <option value="karyawan">Karyawan</option>
+          <option value="admin">Admin</option>
+        </select>
+        <div class="help">Role Admin bisa mengelola semua data karyawan dan absensi.</div>
+      </div>
+
+      <div class="field" id="f-jabatan">
+        <label for="jabatan">Jabatan</label>
+        <select id="jabatan"><option value="">— pilih jabatan —</option></select>
+        <div class="err">Pilih jabatan karyawan.</div>
+      </div>
+
+      <div class="field" id="f-tglGabung">
+        <label for="tglGabung">Tanggal Bergabung</label>
+        <input id="tglGabung" type="date">
+        <div class="help">Tanggal mulai bekerja. Diisi hari ini jika dikosongkan.</div>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn-add" id="btnSimpan" onclick="simpan()">Simpan</button>
+        <button class="btn btn-ghost" onclick="location.href='dashboard_admin_karyawan.html'">Batal</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+function setErr(id, msg){
+  const f = document.getElementById("f-" + id);
+  f.classList.toggle("invalid", !!msg);
+  if(msg) f.querySelector(".err").textContent = msg;
+  return !msg;
+}
+function validasi(passwordWajib){
+  const nama = document.getElementById("nama").value.trim();
+  const user = document.getElementById("username").value.trim();
+  const pw   = document.getElementById("password").value;
+  let ok = true;
+  ok = setErr("nama", nama.length < 3 ? "Nama minimal 3 karakter." : "") && ok;
+  ok = setErr("username", !/^[a-z0-9._]{4,}$/.test(user) ? "Username minimal 4 karakter: huruf kecil, angka, titik, atau garis bawah." : "") && ok;
+  ok = setErr("jabatan", !document.getElementById("jabatan").value ? "Pilih jabatan karyawan." : "") && ok;
+  ok = setErr("password", (passwordWajib || pw) && pw.length < 6 ? "Password minimal 6 karakter." : "") && ok;
+  return ok;
+}
+function togglePw(){
+  const i = document.getElementById("password");
+  const lihat = i.type === "password";
+  i.type = lihat ? "text" : "password";
+  document.getElementById("btnLihat").textContent = lihat ? "Sembunyi" : "Lihat";
+}
+function buatPw(){
+  const p = randomPassword(8);
+  const i = document.getElementById("password");
+  i.value = p; i.type = "text";
+  document.getElementById("btnLihat").textContent = "Sembunyi";
+  document.getElementById("pwText").textContent = p;
+  document.getElementById("pwReveal").style.display = "block";
+  setErr("password", "");
+}
+document.addEventListener("DOMContentLoaded", () => {
+  const sb = document.getElementById("jabatan");
+  JABATAN_LIST.forEach(b => sb.insertAdjacentHTML("beforeend", `<option value="${esc(b)}">${esc(b)}</option>`));
+  document.getElementById("tglGabung").value = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Jakarta" });
+  document.querySelectorAll(".namaUser").forEach(e => e.textContent = sessionStorage.getItem("username") || "Admin");
+  document.getElementById("username").addEventListener("input", e => e.target.value = e.target.value.toLowerCase().replace(/\s/g, ""));
+});
+
+async function simpan(){
+  if(!validasi(true)) return;
+  const btn = document.getElementById("btnSimpan");
+  btn.disabled = true; btn.textContent = "Menyimpan...";
+  const data = {
+    nama: document.getElementById("nama").value.trim(),
+    username: document.getElementById("username").value.trim(),
+    password: document.getElementById("password").value,
+    role: document.getElementById("role").value,
+    jabatan: document.getElementById("jabatan").value,
+    tanggal_gabung: document.getElementById("tglGabung").value || null
+  };
+  try{
+    const res = await fetch(API + "/admin/karyawan/tambah", {
+      method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(data)
+    });
+    const d = await res.json().catch(() => ({}));
+    if(!res.ok){
+      if(/username/i.test(d.message || "")) setErr("username", d.message);
+      toast(d.message || "Gagal menyimpan karyawan", "reset");
+      btn.disabled = false; btn.textContent = "Simpan"; return;
+    }
+    toast(d.message || "Karyawan berhasil ditambahkan");
+    setTimeout(() => location.href = "dashboard_admin_karyawan.html", 900);
+  }catch(e){
+    toast("Gagal terhubung ke server ❌", "reset");
+    btn.disabled = false; btn.textContent = "Simpan";
+  }
+}
+</script>
+</body>
+</html>

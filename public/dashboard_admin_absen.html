@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Data Absensi Karyawan</title>
+  <link rel="stylesheet" href="theme.css" />
+  <script src="app.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body onload="initAbsensiAdmin()">
+
+<div class="sidebar">
+  <div class="logo-container">
+    <img src="logo-wina.jpg" class="logo" />
+    <h2>Dashboard Admin</h2>
+    <p>Admin</p>
+    <hr>
+  </div>
+
+  <nav class="menu">
+    <a href="dashboard_admin.html">🏠 Dashboard</a>
+    <a href="dashboard_admin_karyawan.html">👥 Data Karyawan</a>
+    <a href="dashboard_admin_absen.html" class="active">📊 Data Absensi</a>
+  </nav>
+
+  <button class="logout-btn" onclick="logout()">Logout</button>
+</div>
+
+<div class="main-content fade-in">
+  <header class="topbar">
+    <div class="user-info">👤 Admin</div>
+  </header>
+
+<h1 class="page-title">Data Absensi</h1>
+  <p class="desc">Riwayat absen seluruh karyawan.</p>
+
+  <div class="toolbar" style="margin-bottom:16px">
+    <div class="riwayat-filter" style="margin:0">
+      <select id="filterNama" onchange="tampil()">
+        <option value="">Semua Karyawan</option>
+      </select>
+      <input type="month" id="filterBulan" onchange="tampil()" />
+      <button class="btn btn-ghost" onclick="semuaWaktu()">Semua Waktu</button>
+    </div>
+    <div class="export-buttons" style="margin:0">
+      <button onclick="exportPDF()">📄 PDF</button>
+      <button onclick="exportExcel()">📊 Excel</button>
+    </div>
+  </div>
+
+  <table>
+    <thead>
+      <tr><th>Nama</th><th>Tanggal</th><th>Masuk</th><th>Pulang</th><th>Status</th><th>Telat</th></tr>
+    </thead>
+    <tbody id="absenTable"></tbody>
+  </table>
+
+</div>
+
+<script>
+let dataAll = [];
+
+// Mengirim token untuk setiap permintaan ke API admin
+async function adminFetch(url, options = {}) {
+  const token = sessionStorage.getItem("token");
+
+  if (!token) {
+    alert("Sesi login tidak ditemukan. Silakan login kembali.");
+    throw new Error("Token tidak ditemukan");
+  }
+
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      ...options.headers,
+      "Authorization": "Bearer " + token
+    }
+  });
+
+  if (response.status === 401 || response.status === 403) {
+    throw new Error("Akses ditolak. Silakan login kembali.");
+  }
+
+  if (!response.ok) {
+    throw new Error("Gagal mengambil data: " + response.status);
+  }
+
+  return response;
+}
+
+function initAbsensiAdmin() {
+  document.getElementById("filterBulan").value = bulanIni();
+
+  loadNamaKaryawan();
+  loadAllAbsen();
+}
+
+// Mengambil seluruh data absensi
+async function loadAllAbsen() {
+  const tbody = document.getElementById("absenTable");
+
+  try {
+    const response = await adminFetch(API + "/admin/absensi");
+    const res = await response.json();
+
+    dataAll = (res.data || []).map(d => ({
+      ...d,
+      tanggal: isoDay(d.tanggal)
+    }));
+
+    tampil();
+
+    console.log("Data absensi berhasil dimuat:", dataAll);
+
+  } catch (error) {
+    console.error("Gagal mengambil data absensi:", error);
+
+    tbody.innerHTML =
+      `<tr><td colspan="6" class="empty">
+        ⚠ ${esc(error.message)}
+      </td></tr>`;
+  }
+}
+
+// Mengambil nama karyawan untuk filter
+async function loadNamaKaryawan() {
+  try {
+    const response = await adminFetch(API + "/admin/karyawan");
+    const res = await response.json();
+
+    const select = document.getElementById("filterNama");
+
+    select.innerHTML = '<option value="">Semua Karyawan</option>';
+
+    (res.data || []).forEach(k => {
+      const opt = document.createElement("option");
+      opt.value = k.nama;
+      opt.textContent = k.nama;
+      select.appendChild(opt);
+    });
+
+  } catch (error) {
+    console.error("Gagal mengambil nama karyawan:", error);
+  }
+}
+
+// Menampilkan data sesuai filter
+function tampil() {
+  const nama = document.getElementById("filterNama").value;
+  const bulan = document.getElementById("filterBulan").value;
+
+  const rows = dataAll.filter(d =>
+    (!nama || d.nama_karyawan === nama) &&
+    (!bulan || d.tanggal.startsWith(bulan))
+  );
+
+  const tbody = document.getElementById("absenTable");
+
+  if (!rows.length) {
+    tbody.innerHTML =
+      "<tr><td colspan='6' class='empty'>Tidak ada data absen pada filter ini.</td></tr>";
+    return;
+  }
+
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td><b>${esc(r.nama_karyawan || "-")}</b></td>
+      <td>${tglIndo(r.tanggal)}</td>
+      <td>${jamPendek(r.jam_masuk)}</td>
+      <td>
+        ${r.jam_pulang
+          ? jamPendek(r.jam_pulang)
+          : '<span style="color:var(--muted)">Belum pulang</span>'}
+      </td>
+      <td>${statusBadge(r)}</td>
+      <td>${formatTelat(r.telat_menit)}</td>
+    </tr>
+  `).join("");
+}
+
+function semuaWaktu() {
+  document.getElementById("filterBulan").value = "";
+  tampil();
+}
+
+// Format keterlambatan
+function formatTelat(m) {
+  m = Number(m) || 0;
+
+  if (m <= 0) return "-";
+
+  const j = Math.floor(m / 60);
+  const s = m % 60;
+
+  return j ? `${j} jam ${s} menit` : `${m} menit`;
+}
+
+// Membuat URL export
+function urlExport(jenis) {
+  const q = new URLSearchParams();
+
+  const nama = document.getElementById("filterNama").value;
+  const bulan = document.getElementById("filterBulan").value;
+
+  if (nama) q.set("nama", nama);
+  if (bulan) q.set("bulan", bulan);
+
+  return `${API}/admin/export-${jenis}?${q.toString()}`;
+}
+
+// Download PDF dan Excel menggunakan token
+async function downloadFile(jenis) {
+  try {
+    const response = await adminFetch(urlExport(jenis));
+
+    const blob = await response.blob();
+    const fileURL = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+    a.href = fileURL;
+    a.download = jenis === "pdf"
+      ? "laporan_absensi.pdf"
+      : "laporan_absensi.xlsx";
+
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    URL.revokeObjectURL(fileURL);
+
+  } catch (error) {
+    console.error("Gagal mengunduh laporan:", error);
+    alert(error.message);
+  }
+}
+
+function exportPDF() {
+  downloadFile("pdf");
+}
+
+function exportExcel() {
+  downloadFile("excel");
+}
+</script>
+</body>
+</html>

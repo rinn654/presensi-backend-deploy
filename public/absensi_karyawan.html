@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Absensi Karyawan</title>
+  <link rel="stylesheet" href="theme.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="app.js"></script>
+</head>
+<body onload="initPage()">
+  <div class="sidebar">
+    <div class="logo-container">
+      <img src="logo-wina.jpg" alt="Logo" class="logo" />
+      <h2>Wina Nusantara Express</h2>
+      <p id="userName">Karyawan</p>
+    </div>
+    <hr />
+    <nav class="menu">
+      <a href="dashboard_karyawan.html">🏠 Dashboard</a>
+      <a href="absensi_karyawan.html" class="active">🕒 Absensi</a>
+      <a href="data_absen_karyawan.html">📊 Riwayat Kehadiran</a>
+    </nav>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </div>
+
+  <div class="main-content fade-in">
+    <header class="topbar"><div class="user-info">👤 <span id="userLabel">Karyawan</span></div></header>
+
+    <section class="absensi-section">
+      <h1 class="page-title">Form Absensi Karyawan</h1>
+      <p class="desc">Presensi masuk &amp; pulang hanya berhasil jika Anda berada di area kantor (validasi GPS).</p>
+
+      <div class="clock-box">
+        <h2 id="tanggal"></h2>
+        <h1 id="jam"></h1>
+      </div>
+
+      <div class="btn-container">
+        <button class="absen-btn masuk" id="absenMasuk">Absen Masuk</button>
+        <button class="absen-btn pulang" id="absenPulang">Absen Pulang</button>
+      </div>
+
+      <div class="lokasi-box">
+        <h3>📍 Lokasi Absen</h3>
+        <p id="koordinat">Mendeteksi lokasi...</p>
+      </div>
+
+      <div id="absenResult"></div>
+    </section>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+<script>
+const sess = getSession();
+let latitude = null, longitude = null;
+
+/* ---- jam WIB ---- */
+function updateWaktuWIB() {
+  const now = new Date();
+  document.getElementById("tanggal").textContent = tanggalWIB();
+  document.getElementById("jam").textContent =
+    now.toLocaleTimeString("id-ID", { hour:"2-digit", minute:"2-digit", second:"2-digit", timeZone:"Asia/Jakarta" });
+}
+setInterval(updateWaktuWIB, 1000); updateWaktuWIB();
+
+/* ---- GPS ---- */
+function ambilLokasi() {
+  const el = document.getElementById("koordinat");
+  if (!navigator.geolocation) { el.textContent = "Browser tidak mendukung GPS ❌"; return; }
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      latitude = pos.coords.latitude; longitude = pos.coords.longitude;
+      el.textContent = `Lat: ${latitude.toFixed(5)}, Long: ${longitude.toFixed(5)}`;
+    },
+    () => el.textContent = "Tidak dapat membaca lokasi ❌ — izinkan akses lokasi di browser",
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
+}
+
+function initPage() {
+  document.getElementById("userLabel").textContent = sess.nama;
+  document.getElementById("userName").textContent = sess.nama;
+  ambilLokasi();
+  fetchRiwayat(sess.id).then(r => initBell(r.rows));
+}
+
+function showToast(msg, type="success") {
+  const t = document.getElementById("toast");
+  t.textContent = msg; t.className = "toast show " + type;
+  setTimeout(() => t.className = "toast", 3500);
+}
+
+/* ---- ABSEN MASUK ---- */
+document.getElementById("absenMasuk").addEventListener("click", async () => {
+  if (latitude == null) return showToast("Lokasi belum terbaca ❌", "reset");
+  const btn = document.getElementById("absenMasuk");
+  btn.disabled = true; btn.textContent = "Mengirim...";
+  try {
+    const res = await fetch(`${API}/absensi/masuk`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id_karyawan: sess.id, latitude, longitude })
+    });
+    const json = await res.json();
+    if (res.ok) {
+      const telat = (json.telat_menit || 0) > 0;
+      showToast(telat ? `Anda terlambat ${json.telat_menit} menit ⚠️` : "Absen masuk berhasil ✔️", telat ? "reset" : "success");
+      btn.textContent = "Sudah Absen Masuk ✔️";
+      document.getElementById("absenResult").innerHTML = `
+        <div class="result-box ${telat ? "late" : ""}">
+          <b>Status:</b> ${json.status}<br>
+          <b>Jam Masuk:</b> ${json.jam_masuk}<br>
+          <b>Terlambat:</b> ${json.telat_menit || 0} menit
+        </div>`;
+      fetchRiwayat(sess.id).then(r => { const b = document.getElementById("bell"); if (b) b.remove(); initBell(r.rows); });
+    } else {
+      showToast(json.message || "Absen gagal", "reset");
+      btn.disabled = false; btn.textContent = "Absen Masuk";
+    }
+  } catch {
+    showToast("Gagal terhubung ke server ❌", "reset");
+    btn.disabled = false; btn.textContent = "Absen Masuk";
+  }
+});
+
+/* ---- ABSEN PULANG ---- */
+document.getElementById("absenPulang").addEventListener("click", async () => {
+  if (latitude == null) return showToast("Lokasi belum terbaca ❌", "reset");
+  const btn = document.getElementById("absenPulang");
+  btn.disabled = true;
+  try {
+    const res = await fetch(`${API}/absensi/pulang`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id_karyawan: sess.id, latitude, longitude })
+    });
+    const json = await res.json();
+    if (res.ok) { showToast("Absen pulang berhasil ✔️"); btn.textContent = "Sudah Absen Pulang ✔️"; }
+    else { showToast(json.message || "Absen pulang gagal", "reset"); btn.disabled = false; }
+  } catch {
+    showToast("Gagal mengirim data ❌", "reset"); btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>

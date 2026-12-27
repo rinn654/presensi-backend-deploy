@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Karyawan</title>
+  <link rel="stylesheet" href="theme.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body onload="initDashboard()">
+  <div class="sidebar">
+    <div class="logo-container">
+      <img src="logo-wina.jpg" alt="Logo" class="logo" />
+      <h2>Wina Nusantara Express</h2>
+      <p class="namaUser">Karyawan</p>
+    </div>
+    <hr />
+    <nav class="menu">
+      <a href="dashboard_karyawan.html" class="active">🏠 Dashboard</a>
+      <a href="absensi_karyawan.html">🕒 Absensi</a>
+      <a href="data_absen_karyawan.html">📊 Riwayat Kehadiran</a>
+    </nav>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </div>
+
+  <div class="main-content fade-in">
+    <header class="topbar"><div class="user-info">👤 <span class="namaUser">Karyawan</span></div></header>
+
+    <!-- BANNER -->
+    <section class="welcome-banner">
+      <div class="hi">Selamat datang,</div>
+      <h1 class="namaUser">Karyawan</h1>
+      <div class="role">Karyawan — Wina Nusantara Express</div>
+      <div class="date">📅 <span id="tgl"></span></div>
+    </section>
+
+    <!-- STRIP NOTIFIKASI -->
+    <section class="notif-strip">
+      <div class="ico">📢</div>
+      <b>Notifikasi</b>
+      <span class="pill" id="notifCount">0 baru</span>
+      <div class="ticker" id="ticker">Memuat…</div>
+    </section>
+
+    <!-- RINGKASAN -->
+    <div class="section-title">📊 Ringkasan Bulan Ini</div>
+    <section class="card-grid">
+      <div class="stat"><div class="ico blue">🗓️</div><div><div class="num" id="sHadir">0</div><div class="lbl">Hari Hadir</div><div class="sub">bulan berjalan</div></div></div>
+      <div class="stat"><div class="ico green">✅</div><div><div class="num" id="sTepat">0%</div><div class="lbl">Tepat Waktu</div><div class="sub">dari total kehadiran</div></div></div>
+      <div class="stat"><div class="ico orange">⏰</div><div><div class="num" id="sTelat">0</div><div class="lbl">Kali Terlambat</div><div class="sub" id="sTelatMenit">0 menit total</div></div></div>
+    </section>
+
+    <!-- GRAFIK + NOTIFIKASI -->
+    <div class="section-title">📈 Grafik & Notifikasi</div>
+    <section class="two-col">
+      <div class="panel">
+        <h3>Keterlambatan 10 Hari Terakhir</h3>
+        <div class="hint">Tinggi batang = menit terlambat (hijau = tepat waktu)</div>
+        <div class="chart" id="chart"></div><div class="chart-labels"></div>
+        <div class="legend"><span><i style="background:var(--green)"></i>Tepat waktu</span><span><i style="background:var(--orange)"></i>Terlambat</span></div>
+        <div id="demoNote" class="hint" style="margin-top:10px"></div>
+      </div>
+      <div class="panel">
+        <h3>Notifikasi Terbaru</h3>
+        <div class="hint">Dibuat otomatis dari data presensi Anda</div>
+        <div class="notif-list" id="notifList"></div>
+      </div>
+    </section>
+  </div>
+
+<script src="app.js"></script>
+<script>
+async function initDashboard(){
+  const s = getSession();
+  document.querySelectorAll(".namaUser").forEach(e => e.textContent = s.nama);
+  document.getElementById("tgl").textContent = tanggalWIB();
+
+  let {rows, live} = await fetchRiwayat(s.id);
+  rows.sort((a,b)=> b.tanggal.localeCompare(a.tanggal));           // terbaru di atas
+  const demo = !live;
+  if (demo) rows = contohData();                                       // tampilan contoh bila server mati
+
+  const list = await initBell(rows);
+  document.getElementById("notifList").innerHTML = notifHTML(list);
+  const baru = list.filter(n => n.tipe !== "ok");
+  document.getElementById("notifCount").textContent = baru.length + " baru";
+  document.getElementById("notifCount").className = "pill" + (baru.length ? " red" : "");
+  document.getElementById("ticker").textContent = list.length ? list[0].judul + " — " + list[0].pesan : "Tidak ada notifikasi.";
+
+  // ringkasan bulan ini
+  const bulan = new Date().toLocaleDateString("sv-SE",{timeZone:"Asia/Jakarta"}).slice(0,7);
+  const bln = rows.filter(r => r.tanggal.startsWith(bulan));
+  const telat = bln.filter(isLate);
+  document.getElementById("sHadir").textContent = bln.length;
+  document.getElementById("sTepat").textContent = bln.length ? Math.round((bln.length - telat.length)/bln.length*100) + "%" : "0%";
+  document.getElementById("sTelat").textContent = telat.length;
+  document.getElementById("sTelatMenit").textContent = telat.reduce((a,b)=>a+(b.telat_menit||0),0) + " menit total";
+
+  // grafik 10 hari terakhir (urut lama → baru)
+  const last = rows.slice(0,10).reverse();
+  if (!last.length){ document.getElementById("chart").innerHTML = '<div class="empty" style="width:100%">Belum ada data presensi.</div>'; }
+  else {
+    renderBars(document.getElementById("chart"), last.map(r=>shortDay(r.tanggal)),
+      [{nama:"Menit telat", data:last.map(r=>r.telat_menit||0), color:"var(--orange)"}]);
+    document.querySelectorAll("#chart .bar").forEach((b,i)=>{ if(!(last[i].telat_menit>0)) { b.style.background="var(--green)"; b.style.height="8%"; } });
+  }
+  if (demo) document.getElementById("demoNote").textContent = "⚠ Server belum terhubung — yang tampil adalah data contoh.";
+}
+
+function contohData(){
+  const out=[]; const now=new Date();
+  const telat=[0,0,12,0,5,0,0,25,0,0];
+  for(let i=0;i<10;i++){ const d=new Date(now); d.setDate(now.getDate()-i);
+    out.push({tanggal:d.toLocaleDateString("sv-SE"),jam_masuk:telat[i]?"08:"+String(telat[i]).padStart(2,"0"):"07:55",jam_pulang:i?"17:02":null,status:telat[i]?"Terlambat":"Tepat Waktu",telat_menit:telat[i]}); }
+  return out;
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Admin</title>
+  <link rel="stylesheet" href="theme.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+</head>
+<body onload="initAdmin()">
+  <div class="sidebar">
+    <div class="logo-container">
+      <img src="logo-wina.jpg" class="logo" />
+      <h2>Dashboard Admin</h2>
+      <p class="namaUser">Admin</p>
+    </div>
+    <hr>
+    <nav class="menu">
+      <a href="dashboard_admin.html" class="active">🏠 Dashboard</a>
+      <a href="dashboard_admin_karyawan.html">👥 Data Karyawan</a>
+      <a href="dashboard_admin_absen.html">📊 Data Absensi</a>
+    </nav>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </div>
+
+  <div class="main-content fade-in">
+    <header class="topbar"><div class="user-info">👤 <span class="namaUser">Admin</span></div></header>
+
+    <section class="welcome-banner">
+      <div class="hi">Selamat datang,</div>
+      <h1 class="namaUser">Admin</h1>
+      <div class="role">Administrator — Wina Nusantara Express</div>
+      <div class="date">📅 <span id="tgl"></span></div>
+    </section>
+
+    <div class="section-title">📊 Ringkasan Hari Ini</div>
+    <section class="card-grid">
+      <div class="stat"><div class="ico blue">👥</div><div><div class="num" id="totalKaryawan">0</div><div class="lbl">Total Karyawan</div><div class="sub">terdaftar di sistem</div></div></div>
+      <div class="stat"><div class="ico green">✅</div><div><div class="num" id="hadirHariIni">0</div><div class="lbl">Hadir Hari Ini</div><div class="sub" id="persenHadir">&nbsp;</div></div></div>
+      <div class="stat"><div class="ico orange">⏰</div><div><div class="num" id="terlambatHariIni">0</div><div class="lbl">Terlambat Hari Ini</div><div class="sub">melewati jam kerja</div></div></div>
+    </section>
+
+    <div class="section-title">📈 Grafik Kehadiran</div>
+    <section class="two-col">
+      <div class="panel">
+        <h3>Kehadiran 7 Hari Terakhir</h3>
+        <div class="hint">Tepat waktu vs terlambat per hari (seluruh karyawan)</div>
+        <div class="chart" id="chart"></div><div class="chart-labels"></div>
+        <div class="legend"><span><i style="background:var(--green)"></i>Tepat waktu</span><span><i style="background:var(--orange)"></i>Terlambat</span></div>
+        <div id="demoNote" class="hint" style="margin-top:10px"></div>
+      </div>
+      <div class="panel">
+        <h3>Presensi Terbaru</h3>
+        <div class="hint">5 catatan terakhir</div>
+        <div class="notif-list" id="recent"></div>
+      </div>
+    </section>
+  </div>
+
+<script src="app.js"></script>
+<script>
+const jget = async (u) => {
+  const token = sessionStorage.getItem("token");
+
+  const response = await fetch(API + u, {
+    method: "GET",
+    headers: {
+      "Authorization": "Bearer " + token
+    }
+  });
+
+  if (!response.ok) {
+    throw new Error("Gagal mengambil data: " + response.status);
+  }
+
+  return await response.json();
+};
+
+async function initAdmin(){
+  const nama = sessionStorage.getItem("username") || "Admin";
+  document.querySelectorAll(".namaUser").forEach(e => e.textContent = nama);
+  document.getElementById("tgl").textContent = tanggalWIB();
+
+  let live = true, rows = [], total = 0, hadir = 0, telat = 0;
+  try{
+    [total, hadir, telat] = (await Promise.all(["/admin/total-karyawan","/admin/hadir-hari-ini","/admin/terlambat-hari-ini"].map(jget))).map(d => d.total || 0);
+    const res = await jget("/admin/absensi");
+    rows = (res.data || []).map(r => ({...r, tanggal: isoDay(r.tanggal)}));
+  }catch(e){ live = false; }
+
+  document.getElementById("demoNote").textContent = "⚠ Server belum terhubung — yang tampil adalah data contoh.";
+
+  document.getElementById("totalKaryawan").textContent = total;
+  document.getElementById("hadirHariIni").textContent = hadir;
+  document.getElementById("terlambatHariIni").textContent = telat;
+  if(total) document.getElementById("persenHadir").textContent = Math.round(hadir/total*100) + "% dari seluruh karyawan";
+
+  // grafik 7 hari
+  const days = [...Array(7)].map((_,i)=>{ const d=new Date(); d.setDate(d.getDate()-(6-i)); return d.toLocaleDateString("sv-SE",{timeZone:"Asia/Jakarta"}); });
+  const tepat = days.map(d => rows.filter(r => r.tanggal===d && !isLate(r)).length);
+  const lt    = days.map(d => rows.filter(r => r.tanggal===d &&  isLate(r)).length);
+  renderBars(document.getElementById("chart"), days.map(shortDay),
+    [{nama:"Tepat waktu",data:tepat,color:"var(--green)"},{nama:"Terlambat",data:lt,color:"var(--orange)"}]);
+
+  // presensi terbaru
+  const recent = [...rows].sort((a,b)=> (b.tanggal+(b.jam_masuk||"")).localeCompare(a.tanggal+(a.jam_masuk||""))).slice(0,5);
+  document.getElementById("recent").innerHTML = recent.length ? recent.map(r =>
+    `<div class="notif-item ${isLate(r)?"warn":"ok"}"><span class="dot"></span><div><div class="t">${r.nama_karyawan||"-"}</div><div class="m">${shortDay(r.tanggal)} • masuk ${r.jam_masuk||"-"} • ${isLate(r)?"terlambat "+(r.telat_menit||0)+" mnt":"tepat waktu"}</div></div></div>`).join("")
+    : '<div class="empty">Belum ada data presensi.</div>';
+}
+
+function contohAdmin(){
+  const nama=["Fatma Mustika Sari","Rudi Hartono","Siti Aminah","Budi Santoso","Dewi Lestari"], rows=[];
+  for(let i=0;i<7;i++){ const d=new Date(); d.setDate(d.getDate()-i);
+    nama.forEach((n,j)=>{ const t=(i*3+j)%4===0?10+j*3:0; rows.push({nama_karyawan:n,tanggal:d.toLocaleDateString("sv-SE"),jam_masuk:t?"08:"+String(t).padStart(2,"0"):"07:5"+j,status:t?"Terlambat":"Tepat Waktu",telat_menit:t}); }); }
+  const hari=rows.filter(r=>r.tanggal===new Date().toLocaleDateString("sv-SE"));
+  return {rows,total:5,hadir:hari.length,telat:hari.filter(isLate).length};
+}
+</script>
+</body>
+</html>

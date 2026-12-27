@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Data Absensi Karyawan</title>
+  <link rel="stylesheet" href="theme.css" />
+  <script src="app.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap" rel="stylesheet" />
+</head>
+
+<body onload="initPage()">
+
+  <div class="sidebar">
+    <div class="logo-container">
+      <img src="logo-wina.jpg" alt="Logo" class="logo" />
+      <h2>Dashboard Karyawan</h2>
+      <p id="userName">Nama Karyawan</p>
+      <hr />
+    </div>
+
+    <nav class="menu">
+      <a href="dashboard_karyawan.html">🏠 Dashboard</a>
+      <a href="absensi_karyawan.html">🕒 Absensi</a>
+      <a href="data_absen_karyawan.html" class="active">📊 Riwayat Kehadiran</a>
+    </nav>
+
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </div>
+
+  <div class="main-content">
+    <header class="topbar">
+      <div class="user-info">👤 <span id="userLabel">-</span></div>
+    </header>
+
+    <section class="data-section">
+      <h1 class="page-title">Riwayat Kehadiran</h1>
+      <p class="desc">Catatan absen masuk dan pulang Anda.</p>
+
+      <div class="riwayat-filter">
+        <label for="bulan">Bulan</label>
+        <input type="month" id="bulan" />
+        <button id="btnSemua" class="btn btn-ghost">Semua</button>
+      </div>
+
+      <div class="ringkas" id="ringkas"></div>
+
+      <table class="data-table">
+        <thead>
+          <tr><th>Tanggal</th><th>Masuk</th><th>Pulang</th><th>Status</th></tr>
+        </thead>
+        <tbody id="absenBody"></tbody>
+      </table>
+    </section>
+  </div>
+
+<script>
+let semuaData = [];
+
+async function initPage() {
+  const sess = getSession();
+  document.getElementById("userLabel").textContent = sess.nama;
+  document.getElementById("userName").textContent = sess.nama;
+  document.getElementById("bulan").value = bulanIni();
+
+  const r = await fetchRiwayat(sess.id);
+  semuaData = r.rows;
+  initBell(r.rows);
+  tampil();
+}
+
+function tampil() {
+  const bulan = document.getElementById("bulan").value;          // kosong = semua
+  const rows = semuaData.filter(r => !bulan || r.tanggal.startsWith(bulan));
+  document.getElementById("ringkas").innerHTML = rows.length ? ringkasanHTML(rows) : "";
+
+  const tbody = document.getElementById("absenBody");
+  if (!rows.length) {
+    tbody.innerHTML = "<tr><td colspan='4' class='empty'>Belum ada data absen pada periode ini.</td></tr>";
+    return;
+  }
+  tbody.innerHTML = rows.map(r => `
+    <tr>
+      <td class="tgl"><b>${tglIndo(r.tanggal)}</b></td>
+      <td>${jamPendek(r.jam_masuk)}</td>
+      <td>${r.jam_pulang ? jamPendek(r.jam_pulang) : '<span style="color:var(--muted)">Belum pulang</span>'}</td>
+      <td>${statusBadge(r)}</td>
+    </tr>`).join("");
+}
+
+document.getElementById("bulan").addEventListener("change", tampil);
+document.getElementById("btnSemua").addEventListener("click", () => {
+  document.getElementById("bulan").value = "";
+  tampil();
+});
+</script>
+
+</body>
+</html>

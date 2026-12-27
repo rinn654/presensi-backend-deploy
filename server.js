@@ -3,6 +3,7 @@ require("dotenv").config();
 
 const express = require("express");
 const cors = require("cors");
+const path = require("path");
 const bcrypt = require("bcrypt");
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -51,7 +52,7 @@ function hitungMenit(a, b) {
 // ===============================
 app.use(cors());
 app.use(express.json());
-
+app.use(express.static(path.join(__dirname, "public")));
 // ===============================
 // VERIFIKASI TOKEN JWT
 // ===============================
